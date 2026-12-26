@@ -1,12 +1,19 @@
 import os
 from pathlib import Path
 
+# Repo root (works no matter where the app is launched from)
+BASE_DIR = Path(__file__).resolve().parent.parent
+
+# Data paths: local_config.py (your machine) -> env vars -> <repo>/data/...
+# Training needs the data. The deployed web app does NOT: it runs on the
+# committed models/ files and degrades gracefully when images are missing.
 try:
     from classification.local_config import CSV_DIR, IMAGES_ROOT
-except ImportError as e:
-    raise ImportError(
-        "Create classification/local_config.py from local_config.example.py"
-    ) from e
+except ImportError:
+    CSV_DIR = Path(os.environ.get("ARCHA_CSV_DIR", BASE_DIR / "data" / "new_dataset"))
+    IMAGES_ROOT = Path(
+        os.environ.get("ARCHA_IMAGES_ROOT", BASE_DIR / "data" / "images")
+    )
 
 LABEL_COL = "label"
 PATH_COL = "image_path"
@@ -19,7 +26,7 @@ UNFREEZE_LAYER4 = True
 LR_LAYER4 = 5e-5
 FREEZE_BACKBONE = True
 SEED = 42
-MODELS_DIR = Path("models")
+MODELS_DIR = BASE_DIR / "models"
 
 LABEL_SMOOTHING = 0.1
 WEIGHT_DECAY = 5e-4
