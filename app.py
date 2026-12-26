@@ -74,7 +74,16 @@ def _pil_to_data_uri(img: Image.Image, max_size: int = 420) -> str:
     im.save(buf, format="JPEG", quality=88)
     return "data:image/jpeg;base64," + base64.b64encode(buf.getvalue()).decode("ascii")
 
+GALLERY_THUMBS = Path(__file__).resolve().parent / "assets" / "gallery"
 
+
+def _resolve_gallery_image(rel_path: str) -> str:
+    """Full dataset image if available (local machine), otherwise the small
+    thumbnail committed under assets/gallery/ (deployed server)."""
+    full = C.IMAGES_ROOT / rel_path
+    if full.exists():
+        return str(full)
+    return str(GALLERY_THUMBS / rel_path)
 @st.cache_data(show_spinner=False)
 def _path_to_data_uri(path_str: str, max_size: int = 340) -> str:
     p = Path(path_str)
@@ -676,7 +685,7 @@ def run_archa_pipeline(
             if sim_pct < min_similarity:
                 continue
             m_info = get_artifact_info(item["label"])
-            full_img_path = str(C.IMAGES_ROOT / item["image_path"])
+            full_img_path = _resolve_gallery_image(item["image_path"])
             matches.append(
                 {
                     "id": str(item["pot_id"]),
