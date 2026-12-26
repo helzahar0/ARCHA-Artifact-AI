@@ -790,29 +790,33 @@ with st.sidebar:
         type=["png", "jpg", "jpeg", "webp", "bmp"],
     )
 
+    # Deployed demo samples are read from the thumbnails committed to GitHub.
+    # This does not depend on the original dataset drive or test.csv.
+    gallery_test_dir = GALLERY_THUMBS / "test"
+    gallery_test_images = sorted(
+        p for p in gallery_test_dir.rglob("*")
+        if p.is_file() and p.suffix.lower() in {".jpg", ".jpeg", ".png", ".webp"}
+    ) if gallery_test_dir.exists() else []
+
+    st.caption(f"Deployment demo samples available: {len(gallery_test_images)}")
+    if st.button("🎲 Try a Random Artifact", use_container_width=True, disabled=not gallery_test_images):
+        chosen_path = random.choice(gallery_test_images)
+        st.session_state.random_gallery_path = str(chosen_path)
+        st.session_state.use_random_sample = True
+        st.session_state.pop("archa_sig", None)
+    if uploaded_img is not None:
+        st.session_state.use_random_sample = False
+
+    if not gallery_test_images:
+        st.info("No demo images found. Check that assets/gallery/test is committed to the repository.")
+
     sample_options: list[str] = ["Uploaded Image Only"]
     sample_row_map: dict[str, pd.Series] = {}
-    if not test_df.empty and drive_online:
-        # Pick 1 representative held-out test sample per class for quick testing
-        for cls_name, grp in test_df.groupby("label", sort=True):
-            row = grp.iloc[0]
-            pot_id = str(row["pot_id"]) if "pot_id" in row else "sample"
-            opt_lbl = f"{cls_name} — Sample {pot_id}"
-            sample_options.append(opt_lbl)
-            sample_row_map[opt_lbl] = row
-
     chosen_sample_label = st.selectbox(
         "Or pick a sample artifact to test:",
         options=sample_options,
-        index=1 if (uploaded_img is None and len(sample_options) > 1) else 0,
+        index=0,
     )
-
-    if not test_df.empty and drive_online:
-        if st.button("🎲 Try a Random Artifact", use_container_width=True):
-            st.session_state.random_test_idx = random.randint(0, len(test_df) - 1)
-            st.session_state.use_random_sample = True
-        if uploaded_img is not None:
-            st.session_state.use_random_sample = False
 
     st.divider()
     simulate_broken = st.toggle(
@@ -862,16 +866,16 @@ if uploaded_img is not None:
     active_image = Image.open(io.BytesIO(raw_bytes)).convert("RGB")
     query_label = uploaded_img.name
     input_sig_seed = hashlib.md5(raw_bytes).hexdigest()
-elif st.session_state.get("use_random_sample") and not test_df.empty and drive_online:
-    ridx = st.session_state.get("random_test_idx", 0) % len(test_df)
-    row = test_df.iloc[ridx]
-    img_path = C.IMAGES_ROOT / row[C.PATH_COL]
-    if img_path.exists():
-        active_image = Image.open(img_path).convert("RGB")
-        ground_truth_label = str(row["label"])
-        ground_truth_pot = str(row["pot_id"]) if "pot_id" in row else "N/A"
-        query_label = f"{ground_truth_label}_{ground_truth_pot}.jpg"
-        input_sig_seed = str(img_path)
+elif st.session_state.get("use_random_sample"):
+    random_path = Path(st.session_state.get("random_gallery_path", ""))
+    if random_path.is_file():
+        active_image = Image.open(random_path).convert("RGB")
+        # Expected layout: assets/gallery/test/<class>/<image-file>
+        relative_parts = random_path.relative_to(GALLERY_THUMBS).parts
+        ground_truth_label = relative_parts[1] if len(relative_parts) >= 3 else None
+        ground_truth_pot = random_path.stem
+        query_label = random_path.name
+        input_sig_seed = str(random_path)
 elif chosen_sample_label in sample_row_map:
     row = sample_row_map[chosen_sample_label]
     img_path = C.IMAGES_ROOT / row[C.PATH_COL]
