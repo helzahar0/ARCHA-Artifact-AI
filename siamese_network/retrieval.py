@@ -32,7 +32,7 @@ def build_gallery(device=None):
     model = load_checkpoint(str(C.MODELS_DIR / "siamese_best.pth"), device=device)
     model.eval()
 
-    dfs = [load_split(s) for s in ["train", "validation", "test"]]
+    dfs = [load_split(s) for s in ["train", "validation"]]  # test stays unseen
     full_df = pd.concat(dfs, ignore_index=True)
 
     ds = _SimpleImageDataset(full_df["path"].tolist())
@@ -48,11 +48,16 @@ def build_gallery(device=None):
     pot_groups = defaultdict(list)
     for row_idx, row in full_df.iterrows():
         pot_id = str(row["pot_id"]) if "pot_id" in row else str(row_idx)
-        pot_groups[(row["label"], pot_id)].append(row_idx)
+        # Only pottery has real multi-view pot ids. In the other classes the same
+        # file number repeats in every split, so group those by image path.
+        key = pot_id if str(row["label"]).startswith("Pottery") else str(row[C.PATH_COL])
+        pot_groups[(row["label"], key)].append(row_idx)
 
     gallery_embs = []
     gallery_meta = []
-    for (label, pot_id), indices in sorted(pot_groups.items()):
+    for (label, _), indices in sorted(pot_groups.items()):
+        first = full_df.iloc[indices[0]]
+        pot_id = str(first["pot_id"]) if "pot_id" in first else str(indices[0])
         mean_emb = all_embs[indices].mean(axis=0)
         norm = np.linalg.norm(mean_emb)
         if norm > 0:
@@ -92,7 +97,11 @@ def find_similar(image_path, top_k=5, filter_label=None):
     # بما أن الـ Embeddings معمولها L2-Normalization، الضرب النقطي = Cosine Similarity
     sims = gallery_embs @ query_emb
 
-    indices = list(range(len(gallery_meta)))
+    # Never return test images: the demo samples come from the test split.
+    indices = [
+        i for i, m in enumerate(gallery_meta)
+        if not m["image_path"].startswith("test/")
+    ]
     if filter_label is not None:
         filtered = [i for i in indices if gallery_meta[i]["label"] == filter_label]
         if filtered:

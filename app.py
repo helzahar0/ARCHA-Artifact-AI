@@ -46,8 +46,8 @@ PLACEHOLDER_SVG = (
     "data:image/svg+xml;utf8,"
     "<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 240 180'>"
     "<rect width='240' height='180' fill='%23161009'/>"
-    "<text x='120' y='86' fill='%23f7dc88' font-size='13' text-anchor='middle' font-family='sans-serif'>Connect D: Drive</text>"
-    "<text x='120' y='106' fill='%23d6c7ad' font-size='11' text-anchor='middle' font-family='sans-serif'>to preview artifact</text>"
+    "<text x='120' y='86' fill='%23f7dc88' font-size='13' text-anchor='middle' font-family='sans-serif'>Preview not</text>"
+    "<text x='120' y='106' fill='%23d6c7ad' font-size='11' text-anchor='middle' font-family='sans-serif'>available</text>"
     "</svg>"
 )
 
@@ -846,8 +846,8 @@ with st.sidebar:
     run_analysis = st.button("Analyze & Find Matches", type="primary", use_container_width=True)
 
     st.divider()
-    status_color = "#4ade80" if drive_online else "#f87171"
-    status_msg = "Online — D: Drive Connected" if drive_online else "Offline — Connect D: Drive"
+    status_color = "#4ade80"
+    status_msg = "Full dataset images found" if drive_online else "Using built-in thumbnails"
     acc_txt = f"{model_stats['test_acc']:.1f}%" if model_stats["test_acc"] is not None else "Ready"
     st.markdown(
         f"""
@@ -857,7 +857,7 @@ with st.sidebar:
 <div style="color:#d6c7ad; margin-top:4px;">
 • Classes: <b style="color:#f7f1e3;">{model_stats['num_classes']}</b><br>
 • Test Accuracy: <b style="color:#f7f1e3;">{acc_txt}</b><br>
-• Gallery Archive: <b style="color:#f7f1e3;">{model_stats['gallery_size']} vessels</b>
+• Gallery Archive: <b style="color:#f7f1e3;">{model_stats['gallery_size']} items</b>
 </div>
 </div>
 """,
@@ -1082,7 +1082,7 @@ with tab1:
 </div>
 <div class="sim-bar-track"><div class="sim-bar-fill" style="width:{sim_val:.1f}%;"></div></div>
 <div style="font-size:0.82rem; color:#d6c7ad; margin-bottom:7px;">
-{m['title']} • <b style="color:#f7dc88;">{'Exact Visual Match' if sim_val >= 95 else 'Very Close Match' if sim_val >= 85 else 'Good Match' if sim_val >= 70 else 'Possible Match'}</b>
+{m['title']} • <b style="color:#f7dc88;">{'Very High Similarity' if sim_val >= 95 else 'High Similarity' if sim_val >= 85 else 'Good Match' if sim_val >= 70 else 'Possible Match'}</b>
 </div>
 <div>{reasons_html}</div>
 </div>
