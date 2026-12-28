@@ -3,6 +3,7 @@ from __future__ import annotations
 import base64
 import hashlib
 import io
+import re
 import json
 import os
 import random
@@ -142,6 +143,16 @@ def _load_model_stats() -> dict[str, Any]:
                 f1s.append((2 * tp / denom) if denom > 0 else 0.0)
             stats["macro_f1"] = float(np.mean(f1s))
     return stats
+
+
+def _norm_label(x) -> str:
+    """Compare class names ignoring case, spaces, underscores and '&'
+    (folder 'Pottery_Dr18' must equal class 'Pottery Dr18')."""
+    return re.sub(r"[\s_&]+", " ", str(x)).strip().casefold()
+
+
+def _pretty_label(x) -> str:
+    return re.sub(r"[\s_]+", " ", str(x)).strip()
 
 
 def _simulate_broken_sherd(img: Image.Image, crop_ratio: float = 0.66) -> Image.Image:
@@ -887,6 +898,8 @@ elif chosen_sample_label in sample_row_map:
         input_sig_seed = str(img_path)
 
 if active_image is None:
+    if run_analysis:
+        st.warning("Please upload an artifact image first, or press 'Try a Random Artifact'.")
     st.markdown(
         """
 <div class="relic-card" style="text-align:center; padding:36px 24px;">
@@ -912,6 +925,8 @@ if st.session_state.get("archa_sig") != current_sig or run_analysis:
             filter_by_pred=filter_by_pred,
         )
         st.session_state.archa_sig = current_sig
+    if run_analysis:
+        st.toast("Analysis refreshed ✓")
 
 analysis = st.session_state.archa_output
 matches = analysis.get("matches", [])
@@ -925,11 +940,12 @@ top_sim = max((float(m.get("similarity", 0)) for m in matches), default=0.0)
 # Ground-truth verification bar when testing from Test Set
 if ground_truth_label is not None:
     # Normalize labels before comparing them (ignore accidental spaces/case differences).
-    actual_label = str(ground_truth_label).strip().casefold()
-    predicted_label = str(analysis["predicted_code"]).strip().casefold()
+    actual_label = _norm_label(ground_truth_label)
+    predicted_label = _norm_label(analysis["predicted_code"])
     is_hit = actual_label == predicted_label
     b_bg = "rgba(74, 222, 128, 0.12)" if is_hit else "rgba(248, 113, 113, 0.12)"
     b_border = "#4ade80" if is_hit else "#f87171"
+    ground_truth_label = _pretty_label(ground_truth_label)
     b_text = "✓ CORRECT MATCH — AI identified this artifact accurately" if is_hit else f"✕ Actual Artifact: {ground_truth_label}"
     st.markdown(
         f"""
@@ -939,6 +955,12 @@ if ground_truth_label is not None:
 </div>
 """,
         unsafe_allow_html=True,
+    )
+
+if float(analysis["confidence"]) < 50.0:
+    st.warning(
+        f"Low confidence ({analysis['confidence']}%). This image may not be one of the "
+        f"{model_stats['num_classes']} artifact types the model knows, so treat the result with caution."
     )
 
 # KPI Row
